@@ -26,7 +26,7 @@ def fetch(url):
                     "bytes":len(content),"text":content[:3000000].decode("utf-8","replace"),
                     "truncated":len(content)>3000000}
     except urllib.error.HTTPError as e:
-        return {"code":e.code,"error":str(e),"ms":round((time.monotonic()-start)*1000)}
+        return {"code":e.code,"error":str(e),"ms":round((time.monotonic()-start)*1000), "retry_after":e.headers.get("Retry-After") if e.headers else None}
     except Exception as e:
         return {"code":None,"error":str(e),"ms":round((time.monotonic()-start)*1000)}
 
@@ -84,6 +84,24 @@ def inspect(url, response):
         item["issues"].append("Homepage HTML is larger than 350 KB")
     return item
 
+class AuditSession:
+    """Stop requests after a rate limit without marking skipped pages healthy."""
+    def __init__(self):
+        self.blocked_url = None
+        self.retry_after = None
+        self.skipped = []
+
+    def get(self, url):
+        if self.blocked_url is not None:
+            self.skipped.append(url)
+            return {"code": None, "ms": 0, "error": "Not requested: stopped after HTTP 429"}
+        response = fetch(url)
+        if response["code"] == 429:
+            self.blocked_url = url
+            self.retry_after = response.get("retry_after")
+        return response
+
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",default="reports")
@@ -91,15 +109,19 @@ def main():
     args=ap.parse_args()
     base=BASE
     start=datetime.datetime.now(datetime.timezone.utc).isoformat()
-    home=fetch(base+"/"); sitemap=fetch(base+"/sitemap.xml")
-    pages=fetch(base+"/sitemap-pages.xml"); robots=fetch(base+"/robots.txt")
+    session=AuditSession()
+    home=session.get(base+"/"); sitemap=session.get(base+"/sitemap.xml")
+    pages=session.get(base+"/sitemap-pages.xml"); robots=session.get(base+"/robots.txt")
     urls=sorted({u.split("?")[0] for u in locs(sitemap.get("text",""))
                  if POST_PATTERN.fullmatch(urlparse(u).path)})
     declared_pages=locs(pages.get("text","")) if pages["code"]==200 else None
     checks=[]
     for index,url in enumerate(urls[:max(0,min(150,args.post_limit))]):
-        if index:time.sleep(0.3)
-        checks.append(inspect(url,fetch(url)))
+        if session.blocked_url is not None:
+            session.skipped.extend(urls[index:max(0,min(150,args.post_limit))])
+            break
+        if index:time.sleep(1.0)
+        checks.append(inspect(url,session.get(url)))
     target_pages={k:(None if declared_pages is None else v in declared_pages) for k,v in {
         "Privacy Policy":base+"/p/privacy-policy.html",
         "Terms and Conditions":base+"/p/terms-and-conditions.html"}.items()}
@@ -107,6 +129,9 @@ def main():
             "homepage":inspect(base,home),"robots_status":robots["code"],
             "sitemap_status":sitemap["code"],"pages_sitemap_status":pages["code"],
             "post_urls_found":len(urls),"post_checks":checks,
+            "audit_complete":session.blocked_url is None and all(r["code"] == 200 for r in (home,sitemap,pages,robots)) and all(p["status"] == 200 for p in checks),
+            "rate_limited_at":session.blocked_url,"retry_after":session.retry_after,
+            "skipped_urls":session.skipped,
             "legal_pages_in_sitemap":target_pages,
             "notes":["Fetch time is not Lighthouse, TTFB, or Core Web Vitals.",
                      "No Blogger content, themes or settings were changed."]}
@@ -117,6 +142,7 @@ def main():
         "# YinYangYoHackers public audit",f"UTC: {start}",
         f"Homepage HTTP: {home['code']}; sitemap HTTP: {sitemap['code']}; robots HTTP: {robots['code']}",
         f"Post URLs in sitemap: {len(urls)}; checked: {len(checks)}; with potential issues: {issues}",
+        f"Audit complete: {result['audit_complete']}; rate limited at: {session.blocked_url}; Retry-After: {session.retry_after}; skipped: {len(session.skipped)}",
         "## Homepage findings",
         *["- "+issue for issue in result["homepage"]["issues"]],
         "## Legal pages",
@@ -128,7 +154,7 @@ def main():
     ]
     (output/"latest.md").write_text("\n".join(summary)+"\n",encoding="utf-8")
     print("\n".join(summary))
-    return 0 if home["code"]==200 and sitemap["code"]==200 else 1
+    return 0 if result["audit_complete"] else 1
 
 if __name__=="__main__":
     raise SystemExit(main())
