@@ -43,6 +43,17 @@
   A clean, maintainable home for the project's code, research and legacy archive.
 -->
 
+## Which YinYangYo project is this?
+
+| Destination | Role |
+| :-- | :-- |
+| [Original Blogger site](https://yinyangyohackers.blogspot.com/) | The public legacy blog and its original article URLs |
+| **This YYYH repository** | The separate web project with a [Vercel deployment](https://yyyh-phi.vercel.app/) |
+| [YinYangYo-Legacy-Blog](https://github.com/vishwasaithalz/YinYangYo-Legacy-Blog) | Public documentation and archive for the Blogger revival |
+| **YinYangYo-Legacy-Ops** | Private backups and operational work for Blogger; no public source link |
+
+A change to this repository does not automatically publish to Blogger.
+
 ## The idea
 
 YinYangYoHackers (YYYH) is a long-running independent technology project whose roots go back to **2013**. It brings together security learning, practical engineering, and the freedom to understand and improve the systems we use.
