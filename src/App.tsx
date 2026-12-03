@@ -14,6 +14,7 @@ import { HackerCookieConsent } from './components/HackerCookieConsent';
 import { Footer } from './components/Footer';
 import { DirectContactDesk } from './components/DirectContactDesk';
 import { SupportedLanguage } from './utils/i18n';
+import { shouldFocusGlobalSearch, isPlainShortcut } from './utils/keyboardShortcuts';
 import { articlesIndex as allArticles } from './data/articlesIndexData';
 import { getInitialCommentsForArticle, saveRealCommentsForArticle } from './data/seedComments';
 import { Article, PrimaryCategory, ThemeMode, Comment, ActiveSiteView } from './types';
@@ -173,38 +174,36 @@ export default function App() {
         target.isContentEditable
       );
 
-      // If user is actively typing in a form or search box, do not intercept regular letter keys
-      if (isInputFocused) {
-        return;
-      }
-
-      // 3. Focus search on '/' or 'Ctrl+K' / 'Cmd+K'
-      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
-        e.preventDefault();
+      // 3. Search shortcut works inside input fields. Slash only works outside fields.
+      if (shouldFocusGlobalSearch(e, Boolean(isInputFocused))) {
         const searchInput = document.getElementById('global-search-input') as HTMLInputElement | null;
         if (searchInput) {
+          e.preventDefault();
           searchInput.focus();
           searchInput.select();
         }
         return;
       }
 
+      // Do not intercept typing, native browser shortcuts or composition.
+      if (isInputFocused || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+
       // 4. Toggle Bookmarks on 'b' / 'B'
-      if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey) {
+      if (isPlainShortcut(e, 'b')) {
         e.preventDefault();
         setIsBookmarksOpen(prev => !prev);
         return;
       }
 
       // 5. Toggle Terminal on 't' / 'T'
-      if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey) {
+      if (isPlainShortcut(e, 't')) {
         e.preventDefault();
         setIsTerminalOpen(prev => !prev);
         return;
       }
 
       // 6. Open RSS Feed modal on 'r' / 'R'
-      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
+      if (isPlainShortcut(e, 'r')) {
         e.preventDefault();
         setIsRssOpen(prev => !prev);
         return;
