@@ -1,4 +1,4 @@
-name: YYH Blogger daily health audit
+name: YYH Blogger gentle daily health audit
 on:
   workflow_dispatch:
   schedule:
@@ -16,8 +16,8 @@ jobs:
           python-version: '3.12'
       - name: Test audit rate-limit handling
         run: python -m unittest discover -s scripts -p test_blogger_health.py -v
-      - name: Audit public Blogger content (read only)
-        run: python scripts/blogger_health.py --post-limit 75
+      - name: Audit public Blogger content (read only, 5-post daily sample)
+        run: python scripts/blogger_health.py --post-limit 5
       - name: Publish job summary
         if: always()
         run: |
