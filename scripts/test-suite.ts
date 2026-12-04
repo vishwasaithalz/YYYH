@@ -13,6 +13,43 @@ const md5Vectors = [
 
 let failedTests = 0;
 
+import { shouldFocusGlobalSearch, isPlainShortcut } from '../src/utils/keyboardShortcuts';
+
+console.log('--- TEST SUITE: GLOBAL KEYBOARD SHORTCUTS ---');
+function shortcutEvent(key: string, overrides: Partial<KeyboardEvent> = {}) {
+  return { key, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...overrides };
+}
+const shortcutCases = [
+  { name: 'Slash outside editing', event: shortcutEvent('/'), editing: false, expected: true },
+  { name: 'Slash inside editing', event: shortcutEvent('/'), editing: true, expected: false },
+  { name: 'Ctrl+K inside editing', event: shortcutEvent('k', { ctrlKey: true }), editing: true, expected: true },
+  { name: 'Command+K inside editing', event: shortcutEvent('K', { metaKey: true }), editing: true, expected: true },
+  { name: 'Alt+K', event: shortcutEvent('k', { altKey: true }), editing: false, expected: false },
+  { name: 'Ctrl+Alt+K', event: shortcutEvent('k', { ctrlKey: true, altKey: true }), editing: false, expected: false },
+  { name: 'Ctrl+Command+K', event: shortcutEvent('k', { ctrlKey: true, metaKey: true }), editing: false, expected: false },
+  { name: 'Composing K', event: shortcutEvent('k', { ctrlKey: true, isComposing: true }), editing: false, expected: false },
+];
+for (const item of shortcutCases) {
+  if (shouldFocusGlobalSearch(item.event, item.editing) !== item.expected) {
+    console.error('[FAIL] Global search shortcut:', item.name);
+    failedTests++;
+  } else {
+    console.log('[PASS] Global search shortcut:', item.name);
+  }
+}
+for (const key of ['b', 't', 'r']) {
+  if (!isPlainShortcut(shortcutEvent(key), key) || isPlainShortcut(shortcutEvent(key, { altKey: true }), key)
+    || isPlainShortcut(shortcutEvent(key, { metaKey: true }), key)
+    || isPlainShortcut(shortcutEvent(key, { ctrlKey: true }), key)
+    || isPlainShortcut(shortcutEvent(key, { isComposing: true }), key)) {
+    console.error('[FAIL] Plain shortcut modifier guard:', key);
+    failedTests++;
+  } else {
+    console.log('[PASS] Plain shortcut modifier guard:', key);
+  }
+}
+
+
 for (const v of md5Vectors) {
   const result = computeMD5(v.input);
   if (result === v.expected) {
